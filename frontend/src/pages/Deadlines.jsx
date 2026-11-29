@@ -19,12 +19,13 @@ import MobileMenuButton from "../components/MobileMenuButton";
 import { shipmentService } from "../services/shipmentService";
 import { deadlineService } from "../services/deadlineService";
 
+// Platform values must exactly match backend constants
 const platforms = [
-  { value: "INSTAGRAM", label: "Instagram", short: "I" },
-  { value: "YOUTUBE", label: "YouTube", short: "Y" },
-  { value: "PINTEREST", label: "Pinterest", short: "P" },
-  { value: "BLOG", label: "Blog", short: "B" },
-  { value: "OTHER", label: "Other", short: "+" },
+  { value: "Instagram", label: "Instagram", short: "I" },
+  { value: "YouTube", label: "YouTube", short: "Y" },
+  { value: "Pinterest", label: "Pinterest", short: "P" },
+  { value: "Blog", label: "Blog", short: "B" },
+  { value: "Other", label: "Other", short: "+" },
 ];
 
 // Get date in local YYYY-MM-DD format
@@ -301,13 +302,12 @@ export default function Deadlines() {
     try {
       await deadlineService.create({
         shipment_id: form.shipmentId,
-        content_title: form.contentTitle,
+        content_title: form.contentTitle.trim(),
         platform: form.platform,
         due_date: form.dueDate,
       });
 
       await loadData();
-
       closeForm();
     } catch (error) {
       console.error("Create deadline error:", error);
@@ -357,7 +357,6 @@ export default function Deadlines() {
       <Sidebar />
 
       <main className="min-w-0 flex-1">
-
         {/* Header */}
         <header className="flex h-[72px] items-center justify-between border-b border-slate-200 bg-white px-4 sm:px-7">
           <div className="flex items-center gap-3">
@@ -392,7 +391,6 @@ export default function Deadlines() {
         </header>
 
         <div className="p-4 sm:p-6">
-
           {/* Heading */}
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <div>

@@ -3,7 +3,7 @@ import { api } from "./api";
 
 export const deadlineService = {
   async getAll() {
-    const response = await api.get("/deadlines");
+    const response = await api.get("/content-deadlines");
 
     return Array.isArray(response?.data)
       ? response.data
@@ -14,17 +14,17 @@ export const deadlineService = {
     const payload = {
       shipment_id: Number(deadlineData.shipment_id),
       content_title: deadlineData.content_title.trim(),
-      platform: deadlineData.platform,
+      platform: deadlineData.platform.toUpperCase(),
       due_date: deadlineData.due_date,
     };
 
-    const response = await api.post("/deadlines", payload);
+    const response = await api.post("/content-deadlines", payload);
     return response?.data;
   },
 
   async complete(deadlineId) {
     const response = await api.patch(
-      `/deadlines/${deadlineId}/complete`,
+      `/content-deadlines/${deadlineId}/complete`,
       {}
     );
 
@@ -33,7 +33,7 @@ export const deadlineService = {
 
   async update(deadlineId, deadlineData) {
     const response = await api.patch(
-      `/deadlines/${deadlineId}`,
+      `/content-deadlines/${deadlineId}`,
       deadlineData
     );
 
@@ -41,7 +41,10 @@ export const deadlineService = {
   },
 
   async delete(deadlineId) {
-    const response = await api.delete(`/deadlines/${deadlineId}`);
+    const response = await api.delete(
+      `/content-deadlines/${deadlineId}`
+    );
+
     return response?.data;
   },
 };

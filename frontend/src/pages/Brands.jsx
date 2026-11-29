@@ -17,6 +17,7 @@ import {
 import Sidebar from "../components/sidebar";
 import MobileMenuButton from "../components/MobileMenuButton";
 import { brandService } from "../services/brandService";
+import { productService } from "../services/productService";
 
 const formatCurrency = (value) =>
   new Intl.NumberFormat("en-IN", {
@@ -31,16 +32,38 @@ const getBrandName = (brand) =>
 const getBrandWebsite = (brand) =>
   brand?.websiteUrl ?? brand?.website ?? "";
 
-const getProducts = (brand) =>
-  Array.isArray(brand?.productList) ? brand.productList : [];
+// Get products belonging to a particular brand.
+const getProducts = (brand, allProducts = []) => {
+  if (!brand) return [];
 
-const getProductCount = (brand) =>
-  typeof brand?.products === "number"
-    ? brand.products
-    : brand?.productCount ??
-      brand?.productsCount ??
-      brand?.products_count ??
-      getProducts(brand).length;
+  if (allProducts.length > 0) {
+    return allProducts.filter(
+      (product) =>
+        String(product.brandId) === String(brand.id)
+    );
+  }
+
+  return Array.isArray(brand.productList)
+    ? brand.productList
+    : [];
+};
+
+// Get the actual product count for a brand.
+const getProductCount = (brand, allProducts = []) => {
+  if (!brand) return 0;
+
+  if (allProducts.length > 0) {
+    return getProducts(brand, allProducts).length;
+  }
+
+  return (
+    brand.products ??
+    brand.productCount ??
+    brand.productsCount ??
+    brand.products_count ??
+    getProducts(brand).length
+  );
+};
 
 const getShipmentCount = (brand) =>
   Number(
@@ -50,20 +73,35 @@ const getShipmentCount = (brand) =>
       0
   );
 
-const getBrandValue = (brand) =>
-  Number(
-    brand?.totalValue ??
-      brand?.value ??
-      brand?.total_value ??
+// Calculate total product value for a brand.
+const getBrandValue = (brand, allProducts = []) => {
+  if (!brand) return 0;
+
+  const brandProducts = getProducts(brand, allProducts);
+
+  if (brandProducts.length > 0) {
+    return brandProducts.reduce(
+      (total, product) =>
+        total + Number(product.value ?? product.price ?? 0),
+      0
+    );
+  }
+
+  return Number(
+    brand.totalValue ??
+      brand.value ??
+      brand.total_value ??
       getProducts(brand).reduce(
         (total, product) =>
-          total + Number(product.price ?? product.value ?? 0),
+          total + Number(product.value ?? product.price ?? 0),
         0
       )
   );
+};
 
 export default function Brands() {
   const [brands, setBrands] = useState([]);
+  const [products, setProducts] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
 
   const [search, setSearch] = useState("");
@@ -86,21 +124,32 @@ export default function Brands() {
     description: "",
   });
 
+  // Load brands and products together.
   async function loadBrands() {
     setLoading(true);
     setError("");
 
     try {
-      const result = await brandService.getAll();
+      const [brandResult, productResult] = await Promise.all([
+        brandService.getAll(),
+        productService.getAll(),
+      ]);
 
-      const records = Array.isArray(result)
-        ? result
-        : result?.data ?? result?.brands ?? [];
+      const brandRecords = Array.isArray(brandResult)
+        ? brandResult
+        : brandResult?.data ?? brandResult?.brands ?? [];
 
-      setBrands(records);
+      const productRecords = Array.isArray(productResult)
+        ? productResult
+        : productResult?.data ?? productResult?.products ?? [];
+
+      setBrands(brandRecords);
+      setProducts(productRecords);
       setSelectedId(null);
     } catch (err) {
-      setError(err?.message || "Unable to load brands.");
+      setError(
+        err?.message || "Unable to load brands and products."
+      );
     } finally {
       setLoading(false);
     }
@@ -134,15 +183,17 @@ export default function Brands() {
           (brand) => String(brand.id) === String(selectedId)
         ) ?? null;
 
-  const selectedProducts = getProducts(selectedBrand);
+  const selectedProducts = getProducts(selectedBrand, products);
 
   function openAddForm() {
     setEditingBrand(null);
+
     setForm({
       name: "",
       websiteUrl: "",
       description: "",
     });
+
     setFormError("");
     setFormOpen(true);
   }
@@ -363,7 +414,6 @@ export default function Brands() {
                     : "h-[440px]"
                 }`}
               >
-                {/* Mobile horizontal scrolling fix */}
                 <div className="h-full w-full overflow-x-auto overflow-y-auto">
                   <table className="w-full min-w-[560px] table-fixed border-collapse text-left text-xs md:min-w-full">
                     <thead className="sticky top-0 z-10 bg-[#0b293d] text-white">
@@ -417,9 +467,9 @@ export default function Brands() {
                         filteredBrands.map((brand) => {
                           const id = brand.id;
                           const name = getBrandName(brand);
-                          const count = getProductCount(brand);
+                          const count = getProductCount(brand, products);
                           const shipments = getShipmentCount(brand);
-                          const value = getBrandValue(brand);
+                          const value = getBrandValue(brand, products);
 
                           return (
                             <tr
@@ -508,7 +558,7 @@ export default function Brands() {
               </div>
 
               <p className="mt-3 text-[11px] text-slate-500">
-                Showing {loading ? "…" : filteredBrands.length} of{" "}
+                Showing {loading ? "..." : filteredBrands.length} of{" "}
                 {brands.length} brands
               </p>
             </div>
@@ -607,7 +657,7 @@ export default function Brands() {
                             Products
                           </p>
                           <p className="mt-1 text-xl font-bold text-[#102a3b]">
-                            {getProductCount(selectedBrand)}
+                            {getProductCount(selectedBrand, products)}
                           </p>
                         </div>
 
@@ -651,7 +701,7 @@ export default function Brands() {
 
                                 <span className="shrink-0 text-xs font-medium text-slate-700">
                                   {formatCurrency(
-                                    product.price ?? product.value ?? 0
+                                    product.value ?? product.price ?? 0
                                   )}
                                 </span>
                               </div>
